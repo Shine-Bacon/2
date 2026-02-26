@@ -1,0 +1,742 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>503 小隊 — 班級管理系統</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;700;900&family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box;}
+:root{--a:#5e9fff;--a2:#a78bfa;--gold:#fbbf24;--green:#34d399;--red:#f87171;--glass:rgba(255,255,255,.055);--gb:rgba(255,255,255,.11);--bg:#020714;}
+html{scroll-behavior:smooth;}
+body{background:var(--bg);color:#e8eaf0;font-family:'Noto Sans TC',sans-serif;overflow-x:hidden;cursor:none;min-height:100vh;}
+#cur{position:fixed;width:12px;height:12px;background:var(--a);border-radius:50%;pointer-events:none;z-index:9999;transform:translate(-50%,-50%);transition:width .2s,height .2s,background .2s;mix-blend-mode:screen;}
+#cring{position:fixed;width:36px;height:36px;border:1.5px solid rgba(94,159,255,.5);border-radius:50%;pointer-events:none;z-index:9998;transform:translate(-50%,-50%);transition:width .3s,height .3s,border-color .3s;}
+#starCanvas{position:fixed;inset:0;z-index:0;pointer-events:none;}
+
+/* DB STATUS */
+#dbbar{position:fixed;top:60px;right:16px;z-index:300;display:flex;align-items:center;gap:7px;background:rgba(6,14,38,.95);border:1px solid var(--gb);border-radius:999px;padding:5px 14px;font-size:.72rem;font-weight:600;letter-spacing:.05em;backdrop-filter:blur(16px);transition:opacity .5s;}
+#dbbar.hide{opacity:0;pointer-events:none;}
+.dbdot{width:7px;height:7px;border-radius:50%;background:var(--green);transition:background .3s;}
+.dbdot.busy{background:var(--gold);animation:dbp .5s infinite;}
+.dbdot.err{background:var(--red);}
+@keyframes dbp{0%,100%{opacity:1}50%{opacity:.2}}
+
+nav{position:fixed;top:0;left:0;right:0;z-index:200;display:flex;align-items:center;justify-content:space-between;padding:12px 36px;background:rgba(2,7,20,.88);backdrop-filter:blur(24px);border-bottom:1px solid var(--gb);}
+.nlogo{font-family:'Orbitron',monospace;font-weight:900;font-size:1.25rem;letter-spacing:.15em;background:linear-gradient(90deg,var(--a),var(--a2));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;}
+.ntabs{display:flex;gap:5px;}
+.ntab{padding:7px 16px;border-radius:999px;font-size:.8rem;font-weight:600;border:1px solid var(--gb);background:transparent;color:rgba(232,234,240,.5);cursor:none;transition:all .2s;white-space:nowrap;}
+.ntab:hover,.ntab.on{background:var(--glass);color:#fff;border-color:rgba(94,159,255,.4);}
+.ntab.on{background:linear-gradient(135deg,rgba(94,159,255,.18),rgba(167,139,250,.18));border-color:rgba(94,159,255,.55);}
+.page{display:none;position:relative;z-index:1;padding:82px 32px 60px;max-width:1280px;margin:0 auto;}
+.page.on{display:block;}
+.ptitle{font-family:'Orbitron',monospace;font-size:clamp(1.4rem,4vw,2.2rem);font-weight:700;margin-bottom:5px;}
+.psub{color:rgba(232,234,240,.38);font-size:.86rem;font-weight:300;margin-bottom:28px;}
+
+.btn{padding:8px 18px;border-radius:11px;font-size:.82rem;font-weight:700;border:1px solid var(--gb);background:var(--glass);color:#e8eaf0;cursor:none;transition:all .2s;letter-spacing:.04em;backdrop-filter:blur(10px);}
+.btn:hover{transform:translateY(-1px);}
+.btn.g{border-color:rgba(52,211,153,.4);color:var(--green);}
+.btn.g:hover{background:rgba(52,211,153,.14);}
+.btn.r{border-color:rgba(248,113,113,.4);color:var(--red);}
+.btn.r:hover{background:rgba(248,113,113,.14);}
+.btn.o{border-color:rgba(251,191,36,.4);color:var(--gold);}
+.btn.o:hover{background:rgba(251,191,36,.12);}
+.btn.p{border-color:rgba(167,139,250,.4);color:var(--a2);}
+.btn.p:hover{background:rgba(167,139,250,.12);}
+.btn.big{padding:11px 22px;font-size:.9rem;border-radius:13px;}
+.btn:disabled{opacity:.35;cursor:not-allowed;transform:none;}
+
+/* HOME */
+#hero-inner{min-height:calc(100vh - 82px);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 16px;}
+.badge{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--gb);background:var(--glass);border-radius:999px;padding:5px 16px;font-size:.76rem;letter-spacing:.12em;color:var(--a);margin-bottom:28px;backdrop-filter:blur(10px);animation:fup .8s ease both;}
+.bdot{width:6px;height:6px;background:var(--a);border-radius:50%;animation:pulse 2s infinite;}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.4;transform:scale(.7)}}
+h1{font-family:'Orbitron',monospace;font-size:clamp(3.2rem,10vw,7.5rem);font-weight:900;line-height:1;animation:fup .9s .1s ease both;}
+h1 .num{background:linear-gradient(135deg,#fff 0%,var(--a) 50%,var(--a2) 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;}
+h1 .squad{display:block;font-size:clamp(1.1rem,3vw,2rem);font-weight:400;letter-spacing:.35em;color:rgba(232,234,240,.4);margin-top:8px;font-family:'Noto Sans TC',sans-serif;-webkit-text-fill-color:rgba(232,234,240,.4);background:none;}
+.hsub{margin-top:24px;font-size:1rem;color:rgba(232,234,240,.46);font-weight:300;animation:fup 1s .2s ease both;}
+.hbtns{display:flex;gap:14px;margin-top:38px;animation:fup 1s .35s ease both;flex-wrap:wrap;justify-content:center;}
+.bprim{padding:13px 32px;border-radius:999px;background:linear-gradient(135deg,var(--a),var(--a2));color:#fff;font-size:.88rem;font-weight:700;letter-spacing:.08em;border:none;cursor:none;text-decoration:none;transition:transform .2s,box-shadow .2s;box-shadow:0 0 28px rgba(94,159,255,.25);}
+.bprim:hover{transform:translateY(-2px) scale(1.03);box-shadow:0 0 50px rgba(94,159,255,.45);}
+.bghost{padding:13px 32px;border-radius:999px;background:transparent;color:rgba(232,234,240,.75);font-size:.88rem;font-weight:400;border:1px solid var(--gb);cursor:none;text-decoration:none;transition:all .2s;backdrop-filter:blur(8px);}
+.bghost:hover{border-color:rgba(255,255,255,.4);color:#fff;transform:translateY(-2px);}
+.scroll-h{margin-top:60px;display:flex;flex-direction:column;align-items:center;gap:8px;color:rgba(232,234,240,.28);font-size:.7rem;letter-spacing:.18em;animation:fup 1s .6s ease both;}
+.sline{width:1px;height:44px;background:linear-gradient(to bottom,rgba(94,159,255,.6),transparent);animation:sd 2s infinite;}
+@keyframes sd{0%{transform:scaleY(0);transform-origin:top}50%{transform:scaleY(1);transform-origin:top}50.01%{transform-origin:bottom}100%{transform:scaleY(0);transform-origin:bottom}}
+.mwrap{position:relative;z-index:1;overflow:hidden;border-top:1px solid var(--gb);border-bottom:1px solid var(--gb);background:rgba(94,159,255,.03);padding:14px 0;}
+.minner{display:flex;gap:52px;white-space:nowrap;animation:mq 22s linear infinite;width:max-content;}
+.mi{font-family:'Orbitron',monospace;font-size:.76rem;letter-spacing:.2em;color:rgba(232,234,240,.2);}
+.mi span{color:var(--a);margin:0 10px;}
+@keyframes mq{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+.hsec{position:relative;z-index:1;padding:80px 32px;max-width:1200px;margin:0 auto;}
+.slabel{font-size:.7rem;letter-spacing:.25em;color:var(--a);font-weight:700;text-transform:uppercase;margin-bottom:12px;}
+.stitle{font-family:'Orbitron',monospace;font-size:clamp(1.6rem,4vw,2.8rem);font-weight:700;line-height:1.15;margin-bottom:14px;}
+.sdesc{color:rgba(232,234,240,.45);font-weight:300;font-size:.96rem;line-height:1.8;max-width:540px;}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;margin-top:44px;}
+.card{background:var(--glass);border:1px solid var(--gb);border-radius:18px;padding:30px 26px;backdrop-filter:blur(16px);transition:transform .3s,border-color .3s;position:relative;overflow:hidden;}
+.card::before{content:'';position:absolute;inset:0;background:radial-gradient(circle at top left,rgba(94,159,255,.07),transparent 60%);pointer-events:none;}
+.card:hover{transform:translateY(-5px);border-color:rgba(94,159,255,.35);}
+.ci{font-size:1.8rem;margin-bottom:16px;}.ct{font-size:1rem;font-weight:700;margin-bottom:8px;}.cd{font-size:.84rem;color:rgba(232,234,240,.45);line-height:1.75;font-weight:300;}
+.ogrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(195px,1fr));gap:14px;margin-top:44px;}
+.ocard{background:var(--glass);border:1px solid var(--gb);border-radius:16px;padding:18px 16px;display:flex;align-items:center;gap:14px;backdrop-filter:blur(12px);transition:transform .25s,border-color .25s;}
+.ocard:hover{transform:translateY(-3px);border-color:rgba(94,159,255,.35);}
+.ocard.lead{border-color:rgba(251,191,36,.3);}
+.ocard.lead:hover{border-color:rgba(251,191,36,.6);}
+.oico{font-size:1.5rem;width:42px;height:42px;border-radius:10px;background:rgba(255,255,255,.05);display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+.orole{font-size:.66rem;color:var(--a);font-weight:700;letter-spacing:.12em;text-transform:uppercase;margin-bottom:2px;}
+.orole.gld{color:var(--gold);}.oname{font-size:.9rem;font-weight:700;}.onote{font-size:.66rem;color:rgba(232,234,240,.3);margin-top:2px;}
+.rbadge{display:inline-flex;align-items:center;gap:6px;background:rgba(251,191,36,.1);border:1px solid rgba(251,191,36,.25);border-radius:999px;padding:4px 14px;font-size:.7rem;color:var(--gold);margin-bottom:16px;}
+.mgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(138px,1fr));gap:12px;margin-top:44px;}
+.mcard{background:var(--glass);border:1px solid var(--gb);border-radius:15px;padding:18px 12px;text-align:center;backdrop-filter:blur(12px);transition:transform .25s,border-color .25s;position:relative;}
+.mcard:hover{transform:translateY(-3px) scale(1.02);border-color:rgba(167,139,250,.4);}
+.mnb{position:absolute;top:8px;left:10px;font-family:'Orbitron',monospace;font-size:.58rem;color:rgba(232,234,240,.25);}
+.mavi{width:48px;height:48px;border-radius:50%;background:linear-gradient(135deg,var(--a),var(--a2));display:flex;align-items:center;justify-content:center;font-size:1.2rem;margin:0 auto 9px;}
+.mname{font-size:.86rem;font-weight:700;}
+.mtag{font-size:.62rem;margin-top:4px;}
+.tg{border-radius:999px;padding:2px 8px;display:inline-block;}
+.tg-in{color:var(--green);background:rgba(52,211,153,.1);border:1px solid rgba(52,211,153,.2);}
+.tg-out{color:rgba(232,234,240,.28);background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07);}
+.gdiv{width:100%;height:1px;background:linear-gradient(90deg,transparent,var(--a),var(--a2),transparent);opacity:.15;position:relative;z-index:1;}
+footer{position:relative;z-index:1;border-top:1px solid var(--gb);padding:28px 40px;display:flex;align-items:center;justify-content:space-between;color:rgba(232,234,240,.26);font-size:.76rem;}
+.reveal{opacity:0;transform:translateY(28px);transition:opacity .8s,transform .8s;}
+.reveal.vis{opacity:1;transform:translateY(0);}
+@keyframes fup{from{opacity:0;transform:translateY(26px)}to{opacity:1;transform:translateY(0)}}
+
+/* SCORE */
+.sc-ctrl{display:flex;flex-wrap:wrap;gap:9px;margin-bottom:18px;align-items:center;}
+.logbox{background:var(--glass);border:1px solid var(--gb);border-radius:14px;padding:14px 16px;margin-bottom:18px;max-height:135px;overflow-y:auto;backdrop-filter:blur(12px);}
+.logbox h4{font-size:.68rem;letter-spacing:.2em;color:var(--a);font-weight:700;text-transform:uppercase;margin-bottom:8px;}
+.log-row{display:flex;justify-content:space-between;align-items:center;padding:3px 0;border-bottom:1px solid rgba(255,255,255,.04);font-size:.76rem;}
+.log-row:last-child{border-bottom:none;}
+.logd{font-family:'Orbitron',monospace;font-size:.68rem;font-weight:700;}
+.logd.pos{color:var(--green);}.logd.neg{color:var(--red);}
+.logt{color:rgba(232,234,240,.28);font-size:.65rem;}
+.sgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(126px,1fr));gap:10px;}
+.scard{background:var(--glass);border:1px solid var(--gb);border-radius:15px;padding:15px 10px;text-align:center;backdrop-filter:blur(12px);transition:all .22s;position:relative;cursor:none;}
+.scard:hover{transform:translateY(-3px);border-color:rgba(94,159,255,.4);}
+.scard.sel{border-color:rgba(94,159,255,.8);background:rgba(94,159,255,.14);box-shadow:0 0 20px rgba(94,159,255,.18);}
+.scard.t1{border-color:rgba(251,191,36,.5);background:rgba(251,191,36,.07);}
+.sn{font-family:'Orbitron',monospace;font-size:.56rem;color:rgba(232,234,240,.26);position:absolute;top:7px;left:9px;}
+.snm{font-size:.84rem;font-weight:700;margin-bottom:4px;}
+.ssc{font-family:'Orbitron',monospace;font-size:1.45rem;font-weight:900;background:linear-gradient(135deg,var(--a),var(--a2));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;}
+.scard.t1 .ssc{background:linear-gradient(135deg,var(--gold),#f59e0b);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;}
+.stg{font-size:.58rem;margin-top:3px;color:rgba(232,234,240,.26);}
+.sflash{animation:sf .5s ease;}
+@keyframes sf{0%{transform:scale(1)}35%{transform:scale(1.22)}100%{transform:scale(1)}}
+
+/* HOMEWORK */
+.hwlay{display:grid;grid-template-columns:295px 1fr;gap:18px;}
+@media(max-width:860px){.hwlay{grid-template-columns:1fr;}}
+.hwp{background:var(--glass);border:1px solid var(--gb);border-radius:17px;padding:20px;backdrop-filter:blur(16px);}
+.hwp h3{font-size:.9rem;font-weight:700;letter-spacing:.06em;margin-bottom:14px;color:rgba(232,234,240,.7);}
+.fg{margin-bottom:11px;}
+.fg label{display:block;font-size:.68rem;letter-spacing:.1em;color:var(--a);font-weight:700;text-transform:uppercase;margin-bottom:5px;}
+.fg input,.fg textarea{width:100%;background:rgba(2,7,20,.6);border:1px solid var(--gb);border-radius:9px;padding:9px 12px;font-size:.84rem;color:#e8eaf0;font-family:'Noto Sans TC',sans-serif;outline:none;transition:border-color .2s;}
+.fg input:focus,.fg textarea:focus{border-color:rgba(94,159,255,.5);}
+.fg textarea{resize:vertical;min-height:62px;}
+.spills{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:4px;}
+.pill{padding:4px 12px;border-radius:999px;font-size:.72rem;font-weight:700;border:1px solid var(--gb);background:transparent;color:rgba(232,234,240,.42);cursor:none;transition:all .2s;}
+.pill.a-國語{background:rgba(94,159,255,.18);border-color:rgba(94,159,255,.6);color:var(--a);}
+.pill.a-數學{background:rgba(167,139,250,.18);border-color:rgba(167,139,250,.6);color:var(--a2);}
+.pill.a-英語{background:rgba(52,211,153,.18);border-color:rgba(52,211,153,.6);color:var(--green);}
+.pill.a-自然{background:rgba(251,191,36,.18);border-color:rgba(251,191,36,.6);color:var(--gold);}
+.pill.a-社會{background:rgba(248,113,113,.18);border-color:rgba(248,113,113,.6);color:var(--red);}
+.pill.a-閩南語{background:rgba(251,146,60,.18);border-color:rgba(251,146,60,.6);color:#fb923c;}
+.pill.a-美勞{background:rgba(236,72,153,.18);border-color:rgba(236,72,153,.6);color:#ec4899;}
+.pill.a-其他{background:rgba(232,234,240,.1);border-color:rgba(232,234,240,.3);color:#e8eaf0;}
+.frow{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;}
+.hwlist{display:flex;flex-direction:column;gap:8px;}
+.hwi{background:var(--glass);border:1px solid var(--gb);border-radius:12px;padding:13px 15px;display:flex;align-items:flex-start;gap:11px;transition:border-color .2s;position:relative;}
+.hwi:hover{border-color:rgba(94,159,255,.22);}
+.hwi.dn{opacity:.4;}
+.hwi.dn .hwt{text-decoration:line-through;}
+.hwck{width:20px;height:20px;border-radius:6px;border:1.5px solid var(--gb);flex-shrink:0;display:flex;align-items:center;justify-content:center;cursor:none;transition:all .2s;font-size:.78rem;}
+.hwck.chk{background:var(--green);border-color:var(--green);}
+.hwinf{flex:1;}
+.hwsj{font-size:.64rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;margin-bottom:2px;}
+.hwt{font-size:.88rem;font-weight:700;}
+.hwd{font-size:.74rem;color:rgba(232,234,240,.38);margin-top:2px;line-height:1.5;}
+.hwdt{font-size:.68rem;color:rgba(232,234,240,.28);margin-top:4px;}
+.hwdl{position:absolute;top:10px;right:11px;font-size:.78rem;color:rgba(232,234,240,.16);cursor:none;transition:color .2s;background:none;border:none;padding:2px 6px;border-radius:6px;}
+.hwdl:hover{color:var(--red);background:rgba(248,113,113,.1);}
+.c-國語{color:#5e9fff;}.c-數學{color:#a78bfa;}.c-英語{color:#34d399;}.c-自然{color:#fbbf24;}.c-社會{color:#f87171;}.c-閩南語{color:#fb923c;}.c-美勞{color:#ec4899;}.c-其他{color:rgba(232,234,240,.5);}
+.empty{text-align:center;padding:46px 20px;color:rgba(232,234,240,.2);font-size:.86rem;}
+
+/* DRAW */
+.dcen{display:flex;flex-direction:column;align-items:center;gap:26px;padding-top:8px;}
+.ddisp{width:210px;height:210px;border-radius:50%;background:linear-gradient(135deg,rgba(94,159,255,.12),rgba(167,139,250,.12));border:2px solid var(--gb);display:flex;flex-direction:column;align-items:center;justify-content:center;transition:all .3s;}
+.ddisp.spin{border-color:rgba(94,159,255,.7);box-shadow:0 0 60px rgba(94,159,255,.35);animation:gp .4s ease infinite;}
+@keyframes gp{0%,100%{box-shadow:0 0 40px rgba(94,159,255,.3)}50%{box-shadow:0 0 80px rgba(167,139,250,.5)}}
+.dnum{font-family:'Orbitron',monospace;font-size:3.6rem;font-weight:900;background:linear-gradient(135deg,var(--a),var(--a2));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;line-height:1;}
+.dnm{font-size:1.25rem;font-weight:700;margin-top:6px;}.dsb{font-size:.7rem;color:rgba(232,234,240,.32);margin-top:3px;letter-spacing:.1em;}
+.dbtns{display:flex;gap:11px;}
+.dbtn{padding:12px 32px;border-radius:999px;font-size:.92rem;font-weight:700;letter-spacing:.1em;border:none;cursor:none;transition:all .25s;}
+.dbtn.s{background:linear-gradient(135deg,var(--a),var(--a2));color:#fff;box-shadow:0 0 26px rgba(94,159,255,.3);}
+.dbtn.s:hover{transform:translateY(-2px);}
+.dbtn.rs{background:var(--glass);border:1px solid var(--gb);color:rgba(232,234,240,.6);}
+.dhist{display:flex;flex-wrap:wrap;gap:7px;justify-content:center;max-width:560px;}
+.dhc{padding:4px 12px;border-radius:999px;background:rgba(94,159,255,.08);border:1px solid rgba(94,159,255,.2);font-size:.74rem;color:rgba(232,234,240,.48);}
+.togrow{display:flex;align-items:center;gap:8px;font-size:.8rem;color:rgba(232,234,240,.45);}
+.tog{width:34px;height:19px;border-radius:999px;background:rgba(255,255,255,.1);border:1px solid var(--gb);position:relative;cursor:none;transition:background .2s;flex-shrink:0;}
+.tog.on{background:rgba(94,159,255,.5);border-color:rgba(94,159,255,.6);}
+.tog::after{content:'';position:absolute;top:3px;left:3px;width:11px;height:11px;border-radius:50%;background:#fff;transition:left .2s;}
+.tog.on::after{left:18px;}
+.excw{display:flex;flex-wrap:wrap;gap:5px;justify-content:center;max-width:560px;}
+.exc{padding:4px 11px;border-radius:999px;font-size:.72rem;border:1px solid var(--gb);background:var(--glass);color:rgba(232,234,240,.45);cursor:none;transition:all .2s;}
+.exc.on{background:rgba(248,113,113,.12);border-color:rgba(248,113,113,.45);color:var(--red);}
+.dopts{display:flex;gap:18px;flex-wrap:wrap;justify-content:center;}
+.slb{font-size:.66rem;letter-spacing:.22em;color:var(--a);font-weight:700;text-transform:uppercase;}
+
+/* DB PAGE */
+.db-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;}
+.db-panel{background:var(--glass);border:1px solid var(--gb);border-radius:16px;padding:20px;backdrop-filter:blur(16px);}
+.db-panel h3{font-size:.78rem;letter-spacing:.16em;color:var(--a);font-weight:700;text-transform:uppercase;margin-bottom:14px;display:flex;align-items:center;justify-content:space-between;}
+.db-cnt{background:rgba(94,159,255,.15);border:1px solid rgba(94,159,255,.3);border-radius:999px;padding:1px 9px;font-size:.68rem;color:var(--a);}
+table{width:100%;border-collapse:collapse;font-size:.76rem;}
+th{color:rgba(232,234,240,.38);font-weight:700;letter-spacing:.08em;font-size:.64rem;text-transform:uppercase;padding:4px 8px;text-align:left;border-bottom:1px solid rgba(255,255,255,.07);}
+td{padding:5px 8px;border-bottom:1px solid rgba(255,255,255,.035);color:rgba(232,234,240,.78);}
+tr:last-child td{border-bottom:none;}
+tr:hover td{background:rgba(94,159,255,.04);}
+.bm{background:rgba(94,159,255,.12);border:1px solid rgba(94,159,255,.25);border-radius:4px;padding:1px 7px;font-size:.63rem;color:var(--a);}
+.bf{background:rgba(167,139,250,.12);border:1px solid rgba(167,139,250,.25);border-radius:4px;padding:1px 7px;font-size:.63rem;color:var(--a2);}
+.bok{background:rgba(52,211,153,.12);border:1px solid rgba(52,211,153,.25);border-radius:4px;padding:1px 7px;font-size:.63rem;color:var(--green);}
+.bpd{background:rgba(251,191,36,.12);border:1px solid rgba(251,191,36,.25);border-radius:4px;padding:1px 7px;font-size:.63rem;color:var(--gold);}
+.db-stat-row{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.05);font-size:.82rem;}
+.db-stat-row:last-child{border-bottom:none;}
+.db-stat-v{font-family:'Orbitron',monospace;font-size:.9rem;font-weight:700;color:var(--a);}
+.sql-box{background:rgba(2,7,20,.7);border:1px solid var(--gb);border-radius:12px;padding:14px;margin-top:16px;font-family:'Orbitron',monospace;font-size:.7rem;color:rgba(94,159,255,.65);line-height:1.9;overflow-x:auto;}
+.kw{color:var(--a2);}.tb{color:var(--green);}.st{color:var(--gold);}
+
+#toast{position:fixed;bottom:26px;left:50%;transform:translateX(-50%) translateY(80px);background:rgba(6,14,38,.96);border:1px solid var(--gb);border-radius:13px;padding:10px 24px;font-size:.84rem;font-weight:600;z-index:9999;transition:transform .35s cubic-bezier(.34,1.56,.64,1),opacity .3s;opacity:0;pointer-events:none;backdrop-filter:blur(20px);white-space:nowrap;}
+#toast.show{transform:translateX(-50%) translateY(0);opacity:1;}
+#cfw{position:fixed;inset:0;pointer-events:none;z-index:8000;overflow:hidden;}
+.cp{position:absolute;animation:cff linear forwards;}
+@keyframes cff{0%{opacity:1;transform:translateY(-10px) rotate(0)}100%{opacity:0;transform:translateY(100vh) rotate(700deg)}}
+::-webkit-scrollbar{width:4px;}::-webkit-scrollbar-thumb{background:rgba(94,159,255,.2);border-radius:999px;}
+@media(max-width:640px){nav{padding:11px 14px;}.ntab .lb{display:none;}.page{padding:76px 14px 50px;}footer{flex-direction:column;gap:6px;text-align:center;}}
+</style>
+</head>
+<body>
+<canvas id="starCanvas"></canvas>
+<div id="cur"></div><div id="cring"></div>
+<div id="cfw"></div>
+<div id="toast"></div>
+<div id="dbbar"><div class="dbdot busy" id="dbdot"></div><span id="dbtxt">連線中...</span></div>
+
+<nav>
+  <div class="nlogo">503</div>
+  <div class="ntabs">
+    <button class="ntab on" onclick="SP('home',this)">🏠 <span class="lb">首頁</span></button>
+    <button class="ntab"    onclick="SP('score',this)">🏆 <span class="lb">計分板</span></button>
+    <button class="ntab"    onclick="SP('hw',this)">📚 <span class="lb">作業</span></button>
+    <button class="ntab"    onclick="SP('draw',this)">🎲 <span class="lb">抽籤</span></button>
+    <button class="ntab"    onclick="SP('db',this)">🗄️ <span class="lb">資料庫</span></button>
+  </div>
+</nav>
+
+<!-- HOME -->
+<div id="page-home" class="page on">
+  <div id="hero-inner">
+    <div class="badge"><span class="bdot"></span>2024 — 2025 學年度</div>
+    <h1><span class="num">503</span><span class="squad">小 隊</span></h1>
+    <p class="hsub">我們不只是同班同學 — 我們是一個整體。</p>
+    <div class="hbtns">
+      <a href="#" class="bprim" onclick="SP('score',document.querySelectorAll('.ntab')[1]);return false;">🏆 計分板</a>
+      <a href="#" class="bghost" onclick="SP('draw',document.querySelectorAll('.ntab')[3]);return false;">🎲 抽籤</a>
+    </div>
+    <div class="scroll-h"><div class="sline"></div>SCROLL</div>
+  </div>
+  <div class="mwrap"><div class="minner">
+    <span class="mi">503 小隊 <span>★</span></span><span class="mi">團結一心 <span>★</span></span>
+    <span class="mi">24 顆星 一個整體 <span>★</span></span><span class="mi">503 SQUAD <span>★</span></span>
+    <span class="mi">勇敢前行 <span>★</span></span><span class="mi">共同成長 <span>★</span></span>
+    <span class="mi">503 小隊 <span>★</span></span><span class="mi">團結一心 <span>★</span></span>
+    <span class="mi">24 顆星 一個整體 <span>★</span></span><span class="mi">503 SQUAD <span>★</span></span>
+    <span class="mi">勇敢前行 <span>★</span></span><span class="mi">共同成長 <span>★</span></span>
+  </div></div>
+  <div class="gdiv"></div>
+  <div class="hsec">
+    <div class="reveal"><div class="slabel">ABOUT US</div><div class="stitle">不是同學<br>是隊友</div><p class="sdesc">503 小隊共有 24 位成員，每一位都是不可或缺的一顆星。</p></div>
+    <div class="cards reveal" style="transition-delay:.12s">
+      <div class="card"><div class="ci">🚀</div><div class="ct">積極進取</div><div class="cd">面對每一道難題，勇敢挑戰，把困難變成成長的養分。</div></div>
+      <div class="card"><div class="ci">🤝</div><div class="ct">團結合作</div><div class="cd">24 個人都是重要的拼圖，一起才是完整的 503。</div></div>
+      <div class="card"><div class="ci">✨</div><div class="ct">閃耀光芒</div><div class="cd">每位成員都有獨特才能，在 503 的舞台上盡情發光。</div></div>
+    </div>
+  </div>
+  <div class="gdiv"></div>
+  <div class="hsec">
+    <div class="reveal"><div class="slabel">CLASS OFFICERS</div><div class="stitle">班級幹部</div><div class="rbadge">🔄 班長採輪流制</div></div>
+    <div class="ogrid reveal" style="transition-delay:.1s" id="ogrid"><div class="empty" style="grid-column:1/-1">載入中...</div></div>
+  </div>
+  <div class="gdiv"></div>
+  <div class="hsec">
+    <div class="reveal"><div class="slabel">ALL MEMBERS</div><div class="stitle">503 全體成員</div><p class="sdesc">每一顆星，都是 503 星空中不可缺少的光。共 24 位成員。</p></div>
+    <div class="mgrid reveal" style="transition-delay:.1s" id="mgrid"><div class="empty" style="grid-column:1/-1">載入中...</div></div>
+  </div>
+  <div class="gdiv"></div>
+  <footer><div class="nlogo" style="font-size:.95rem">503</div><div>© 2025 503 小隊 — 503squad.db</div><div>24 顆星，與宇宙同行 ✦</div></footer>
+</div>
+
+<!-- SCORE -->
+<div id="page-score" class="page">
+  <div class="ptitle">🏆 班級計分板</div>
+  <div class="psub">點選同學（可多選）→ 加分或扣分，直接寫入 503squad.db</div>
+  <div class="logbox"><h4>📋 score_log 資料表</h4><div id="logitems"><span style="color:rgba(232,234,240,.22);font-size:.74rem">載入中...</span></div></div>
+  <div class="sc-ctrl">
+    <button class="btn g big" onclick="CS(1)">＋ 1 分</button>
+    <button class="btn g big" onclick="CS(5)">＋ 5 分</button>
+    <button class="btn g big" onclick="CS(10)">＋ 10 分</button>
+    <button class="btn r big" onclick="CS(-1)">－ 1 分</button>
+    <button class="btn r big" onclick="CS(-5)">－ 5 分</button>
+    <button class="btn r big" onclick="CS(-10)">－ 10 分</button>
+    <div style="flex:1"></div>
+    <button class="btn o" onclick="selAll()">全選</button>
+    <button class="btn"   onclick="desel()">取消</button>
+    <button class="btn p" onclick="resetSc()">重置分數</button>
+  </div>
+  <div class="sgrid" id="sgrid"></div>
+</div>
+
+<!-- HOMEWORK -->
+<div id="page-hw" class="page">
+  <div class="ptitle">📚 作業登記</div>
+  <div class="psub">新增、完成、刪除作業，直接寫入 homeworks 資料表</div>
+  <div class="hwlay">
+    <div>
+      <div class="hwp">
+        <h3>✏️ 新增作業</h3>
+        <div class="fg"><label>科目</label><div class="spills" id="spills"></div></div>
+        <div class="fg"><label>作業名稱</label><input type="text" id="hwt" placeholder="例：第三課習作 P.12"></div>
+        <div class="fg"><label>說明（選填）</label><textarea id="hwd" placeholder="頁數、範圍、備注..."></textarea></div>
+        <div class="fg"><label>截止日期</label><input type="date" id="hwdt2"></div>
+        <button class="btn g big" onclick="addHW()" style="width:100%;text-align:center;">＋ 新增作業</button>
+      </div>
+      <div class="hwp" style="margin-top:12px;"><h3>📊 統計</h3><div id="hwst"></div></div>
+    </div>
+    <div>
+      <div class="frow" id="frow"></div>
+      <div class="hwlist" id="hwlist"></div>
+    </div>
+  </div>
+</div>
+
+<!-- DRAW -->
+<div id="page-draw" class="page">
+  <div class="ptitle">🎲 隨機抽籤</div>
+  <div class="psub">公平抽選同學，結果寫入 draw_history 資料表</div>
+  <div class="dcen">
+    <div class="ddisp" id="ddisp">
+      <div class="dnum" id="dnum">?</div>
+      <div class="dnm"  id="dnm">點擊開始</div>
+      <div class="dsb"  id="dsb">503 小隊</div>
+    </div>
+    <div class="dbtns">
+      <button class="dbtn s" id="dbtn" onclick="hDraw()">🎲 開始抽籤</button>
+      <button class="dbtn rs" onclick="resetDraw()">🔄 重置</button>
+    </div>
+    <div class="dopts">
+      <div class="togrow"><div class="tog" id="texcl" onclick="this.classList.toggle('on')"></div><span>排除已抽過</span></div>
+      <div class="togrow"><div class="tog" id="tsupp" onclick="this.classList.toggle('on')"></div><span>包含校外同學</span></div>
+    </div>
+    <div style="text-align:center;width:100%;max-width:560px;">
+      <div class="slb" style="margin-bottom:8px">draw_history</div>
+      <div class="dhist" id="dhist"><span style="color:rgba(232,234,240,.2);font-size:.76rem">尚無紀錄</span></div>
+    </div>
+    <div style="text-align:center;width:100%;max-width:560px;">
+      <div class="slb" style="margin-bottom:8px">手動排除</div>
+      <div class="excw" id="excw"></div>
+    </div>
+  </div>
+</div>
+
+<!-- DB VIEWER -->
+<div id="page-db" class="page">
+  <div class="ptitle">🗄️ 503squad.db 資料庫</div>
+  <div class="psub">SQLite 資料庫即時查看 — 所有操作都直接讀寫這個 .db 檔案</div>
+  <div id="dbgrid" class="db-grid"></div>
+  <div style="margin-top:24px;background:var(--glass);border:1px solid var(--gb);border-radius:16px;padding:20px;backdrop-filter:blur(16px);">
+    <div style="font-size:.78rem;letter-spacing:.16em;color:var(--a);font-weight:700;text-transform:uppercase;margin-bottom:12px">📝 SQL 結構參考</div>
+    <div class="sql-box">
+<span class="kw">-- 分數排行</span><br>
+<span class="kw">SELECT</span> m.num, m.name, s.score <span class="kw">FROM</span> <span class="tb">members</span> m<br>
+<span class="kw">JOIN</span> <span class="tb">scores</span> s <span class="kw">ON</span> m.num=s.member_num <span class="kw">ORDER BY</span> s.score <span class="kw">DESC</span>;<br><br>
+<span class="kw">-- 未完成作業</span><br>
+<span class="kw">SELECT</span> subject, title, due_date <span class="kw">FROM</span> <span class="tb">homeworks</span><br>
+<span class="kw">WHERE</span> is_done=<span class="st">0</span> <span class="kw">ORDER BY</span> due_date;<br><br>
+<span class="kw">-- 加分紀錄</span><br>
+<span class="kw">SELECT</span> m.name, l.delta, l.reason, l.logged_at<br>
+<span class="kw">FROM</span> <span class="tb">score_log</span> l <span class="kw">JOIN</span> <span class="tb">members</span> m <span class="kw">ON</span> l.member_num=m.num<br>
+<span class="kw">ORDER BY</span> l.logged_at <span class="kw">DESC</span>;<br><br>
+<span class="kw">-- 抽籤紀錄</span><br>
+<span class="kw">SELECT</span> m.name, d.drawn_at <span class="kw">FROM</span> <span class="tb">draw_history</span> d<br>
+<span class="kw">JOIN</span> <span class="tb">members</span> m <span class="kw">ON</span> d.member_num=m.num <span class="kw">ORDER BY</span> d.drawn_at <span class="kw">DESC</span>;
+    </div>
+  </div>
+</div>
+
+<script>
+// ══════════ API ══════════
+const API = 'http://localhost:5503/api';
+
+function dbShow(state){
+  const bar=document.getElementById('dbbar'),dot=document.getElementById('dbdot'),tx=document.getElementById('dbtxt');
+  bar.style.opacity='1';bar.style.pointerEvents='auto';
+  dot.className='dbdot'+(state==='busy'?' busy':state==='err'?' err':'');
+  tx.textContent=state==='busy'?'寫入 DB...':state==='err'?'❌ 無法連線 DB':'✓ DB 已同步';
+  if(state==='ok') setTimeout(()=>{bar.style.opacity='0';},2200);
+}
+
+async function apiFetch(path, opts={}){
+  dbShow('busy');
+  try{
+    const r = await fetch(API+path, {headers:{'Content-Type':'application/json'},...opts});
+    const d = await r.json();
+    dbShow('ok');
+    return d;
+  }catch(e){
+    dbShow('err');
+    toast('無法連線到後端，請確認 app.py 已執行！','❌');
+    throw e;
+  }
+}
+
+// ══════════ STATE ══════════
+const SUBJ=['國語','數學','英語','自然','社會','閩南語','美勞','其他'];
+const SC2={國語:'#5e9fff',數學:'#a78bfa',英語:'#34d399',自然:'#fbbf24',社會:'#f87171',閩南語:'#fb923c',美勞:'#ec4899',其他:'#888'};
+let members=[], scores=[], sel=new Set(), hwSj='國語', hwF='all', drawPool=[], drawHistory=[], mExcl=new Set(), drawing=false, dInt=null;
+
+// ══════════ NAV ══════════
+function SP(id,el){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('on'));
+  document.querySelectorAll('.ntab').forEach(t=>t.classList.remove('on'));
+  document.getElementById('page-'+id).classList.add('on');
+  el.classList.add('on');
+  if(id==='score'){loadScores();loadLog();}
+  if(id==='hw') loadHW();
+  if(id==='draw') loadDraw();
+  if(id==='db') loadDB();
+}
+
+// ══════════ HOME ══════════
+async function loadHome(){
+  const [mems, offs] = await Promise.all([
+    apiFetch('/members'),
+    apiFetch('/officers')
+  ]);
+  members = mems;
+  document.getElementById('ogrid').innerHTML = offs.map(o=>`
+    <div class="ocard ${o.is_rotating?'lead':''}">
+      <div class="oico">${o.emoji}</div>
+      <div><div class="orole ${o.is_rotating?'gld':''}">${o.role_en}</div><div class="oname">${o.role}</div><div class="onote">${o.note||''}</div></div>
+    </div>`).join('');
+  document.getElementById('mgrid').innerHTML = mems.map(m=>{
+    let tag='';
+    if(m.support&&m.in_class) tag=`<div class="mtag"><span class="tg tg-in">學習補助 ✦ 在班</span></div>`;
+    if(m.support&&!m.in_class) tag=`<div class="mtag"><span class="tg tg-out">學習補助 · 校外</span></div>`;
+    return `<div class="mcard"><div class="mnb">${String(m.num).padStart(2,'0')}</div><div class="mavi">${m.emoji||'🌟'}</div><div class="mname">${m.name}</div>${tag}</div>`;
+  }).join('');
+}
+
+// ══════════ SCORE ══════════
+async function loadScores(){
+  scores = await apiFetch('/scores');
+  rSc();
+}
+async function loadLog(){
+  const logs = await apiFetch('/score_log?limit=25');
+  const el = document.getElementById('logitems');
+  if(!logs.length){ el.innerHTML='<span style="color:rgba(232,234,240,.22);font-size:.74rem">尚無記錄</span>'; return; }
+  el.innerHTML = logs.map(l=>`
+    <div class="log-row">
+      <span>${l.name} <span class="logd ${l.delta>0?'pos':'neg'}">${l.delta>0?'＋'+l.delta:l.delta} 分</span>${l.reason?` <span style="color:rgba(232,234,240,.3);font-size:.7rem">— ${l.reason}</span>`:''}</span>
+      <span class="logt">${l.logged_at.slice(5,16)}</span>
+    </div>`).join('');
+}
+function rSc(){
+  const top = scores.length && scores[0].score > 0 ? scores[0].num : null;
+  const g = document.getElementById('sgrid'); g.innerHTML='';
+  scores.forEach(m=>{
+    const d = document.createElement('div');
+    d.className = 'scard'+(sel.has(m.num)?' sel':'')+(m.num===top?' t1':'');
+    d.id = 'sc'+m.num; d.onclick = ()=>tSel(m.num);
+    d.innerHTML = `<div class="sn">${String(m.num).padStart(2,'0')}</div><div class="snm">${m.name}</div><div class="ssc">${m.score}</div><div class="stg">${m.num===top?'🥇 第一名':m.score>0?'分':'—'}</div>`;
+    g.appendChild(d);
+  });
+}
+function tSel(n){ sel.has(n)?sel.delete(n):sel.add(n); rSc(); }
+function selAll(){ scores.forEach(m=>sel.add(m.num)); rSc(); }
+function desel(){ sel.clear(); rSc(); }
+async function CS(delta){
+  if(!sel.size){ toast('請先點選同學！','⚠️'); return; }
+  const nums = [...sel];
+  const res = await apiFetch('/scores/change', {method:'POST', body:JSON.stringify({nums, delta})});
+  if(res.ok){
+    res.updated.forEach(u=>{
+      const sc = scores.find(s=>s.num===u.num);
+      if(sc) sc.score = u.score;
+    });
+    rSc(); loadLog();
+    const names = nums.map(n=>scores.find(s=>s.num===n)?.name||n).join('、');
+    toast(`${names} ${delta>0?'＋'+delta:delta} 分`, delta>0?'✨':'📉');
+    sel.forEach(n=>{const e=document.querySelector('#sc'+n+' .ssc');if(e){e.classList.remove('sflash');void e.offsetWidth;e.classList.add('sflash');}});
+    if(delta>=10) confetti();
+  }
+}
+async function resetSc(){
+  if(!confirm('確定重置所有分數？此操作無法還原！')) return;
+  await apiFetch('/scores/reset', {method:'POST', body:JSON.stringify({})});
+  sel.clear(); await loadScores(); await loadLog();
+  toast('所有分數已重置','🔄');
+}
+
+// ══════════ HOMEWORK ══════════
+function initHWForm(){
+  const sp=document.getElementById('spills'); sp.innerHTML='';
+  SUBJ.forEach(s=>{
+    const b=document.createElement('button');
+    b.className='pill'+(s===hwSj?' a-'+s:'');
+    b.textContent=s;
+    b.onclick=()=>{hwSj=s;document.querySelectorAll('.pill').forEach(p=>{p.className='pill'+(p.textContent===s?' a-'+s:'');});};
+    sp.appendChild(b);
+  });
+  const di=document.getElementById('hwdt2');
+  if(!di.value){const d=new Date();d.setDate(d.getDate()+1);di.value=d.toISOString().split('T')[0];}
+  const fr=document.getElementById('frow'); fr.innerHTML='';
+  [['all','全部'],['todo','未完成'],['done','已完成'],...SUBJ.map(s=>[s,s])].forEach(([v,l])=>{
+    const b=document.createElement('button');
+    b.className='btn'+(hwF===v?' o':''); b.style.cssText='font-size:.72rem;padding:5px 11px;';
+    if(SUBJ.includes(v)) b.style.borderColor=SC2[v]+'55';
+    b.textContent=l; b.onclick=()=>{hwF=v;loadHW();};
+    fr.appendChild(b);
+  });
+}
+async function loadHW(){
+  initHWForm();
+  const hws = await apiFetch('/homeworks?filter='+hwF);
+  const el=document.getElementById('hwlist');
+  el.innerHTML = hws.length===0 ? '<div class="empty">📭 沒有作業</div>' : hws.map(h=>{
+    const dd=h.due_date?new Date(h.due_date+'T12:00').toLocaleDateString('zh-TW',{month:'long',day:'numeric'}):'';
+    const ov=h.due_date&&!h.is_done&&new Date(h.due_date+'T12:00')<new Date();
+    return `<div class="hwi ${h.is_done?'dn':''}">
+      <div class="hwck ${h.is_done?'chk':''}" onclick="togHW(${h.id},${h.is_done})">${h.is_done?'✓':''}</div>
+      <div class="hwinf">
+        <div class="hwsj c-${h.subject}">${h.subject}</div>
+        <div class="hwt">${h.title}</div>
+        ${h.description?`<div class="hwd">${h.description}</div>`:''}
+        ${dd?`<div class="hwdt">📅 ${dd}${ov?' ⚠️ 已過期':''}</div>`:''}
+      </div>
+      <button class="hwdl" onclick="delHW(${h.id})">✕</button>
+    </div>`;
+  }).join('');
+  // stats
+  const all = await apiFetch('/homeworks?filter=all');
+  const tot=all.length, dn=all.filter(h=>h.is_done).length, pct=tot>0?Math.round(dn/tot*100):0;
+  document.getElementById('hwst').innerHTML=`
+    <div style="display:flex;justify-content:space-between;font-size:.8rem;margin-bottom:7px;">
+      <span>總計 <b>${tot}</b></span><span style="color:var(--green)">完成 <b>${dn}</b></span><span style="color:var(--a)">待辦 <b>${tot-dn}</b></span>
+    </div>
+    <div style="background:rgba(255,255,255,.06);border-radius:999px;height:5px;overflow:hidden;margin-bottom:5px;">
+      <div style="width:${pct}%;height:100%;background:linear-gradient(90deg,var(--a),var(--a2));border-radius:999px;transition:width .5s"></div>
+    </div>
+    <div style="font-size:.7rem;color:rgba(232,234,240,.32)">完成率 ${pct}%</div>`;
+}
+async function addHW(){
+  const t=document.getElementById('hwt').value.trim();
+  if(!t){toast('請輸入作業名稱！','⚠️');return;}
+  await apiFetch('/homeworks',{method:'POST',body:JSON.stringify({subject:hwSj,title:t,description:document.getElementById('hwd').value.trim(),due_date:document.getElementById('hwdt2').value})});
+  document.getElementById('hwt').value=''; document.getElementById('hwd').value='';
+  toast('已新增：'+t,'✅'); loadHW();
+}
+async function togHW(id,isDone){
+  await apiFetch(`/homeworks/${id}`,{method:'PATCH',body:JSON.stringify({is_done:!isDone})});
+  loadHW();
+}
+async function delHW(id){
+  await apiFetch(`/homeworks/${id}`,{method:'DELETE'});
+  toast('已刪除','🗑️'); loadHW();
+}
+
+// ══════════ DRAW ══════════
+async function loadDraw(){
+  if(!members.length) members = await apiFetch('/members');
+  const hist = await apiFetch('/draw/history');
+  drawHistory = hist.map(h=>h.num);
+  rDH(hist); rExcW();
+}
+function getPool(){
+  const excl=document.getElementById('texcl').classList.contains('on');
+  const incS=document.getElementById('tsupp').classList.contains('on');
+  return members.filter(m=>{
+    if(!incS&&m.support&&!m.in_class) return false;
+    if(excl&&drawHistory.includes(m.num)) return false;
+    if(mExcl.has(m.num)) return false;
+    return true;
+  });
+}
+function hDraw(){
+  if(drawing){stopDraw();return;}
+  const pool=getPool();
+  if(!pool.length){toast('沒有可抽的號碼！','⚠️');return;}
+  drawing=true;
+  document.getElementById('dbtn').textContent='⏹ 停止';
+  document.getElementById('ddisp').classList.add('spin');
+  dInt=setInterval(()=>{
+    const r=pool[Math.floor(Math.random()*pool.length)];
+    document.getElementById('dnum').textContent=String(r.num).padStart(2,'0');
+    document.getElementById('dnm').textContent=r.name;
+    document.getElementById('dsb').textContent=r.support?'學習補助':'503 小隊';
+  },75);
+}
+async function stopDraw(){
+  clearInterval(dInt); drawing=false;
+  document.getElementById('dbtn').textContent='🎲 開始抽籤';
+  document.getElementById('ddisp').classList.remove('spin');
+  const nv=parseInt(document.getElementById('dnum').textContent);
+  if(!isNaN(nv)){
+    await apiFetch('/draw/record',{method:'POST',body:JSON.stringify({num:nv})});
+    drawHistory.push(nv);
+    await loadDraw(); confetti();
+    toast(`抽到 ${String(nv).padStart(2,'0')} 號 ${document.getElementById('dnm').textContent}！`,'🎉');
+  }
+}
+async function resetDraw(){
+  clearInterval(dInt); drawing=false;
+  document.getElementById('dbtn').textContent='🎲 開始抽籤';
+  document.getElementById('ddisp').classList.remove('spin');
+  document.getElementById('dnum').textContent='?';
+  document.getElementById('dnm').textContent='點擊開始';
+  document.getElementById('dsb').textContent='503 小隊';
+  await apiFetch('/draw/reset',{method:'POST',body:JSON.stringify({})});
+  drawHistory=[]; rDH([]); toast('已重置','🔄');
+}
+function rDH(hist){
+  const el=document.getElementById('dhist');
+  el.innerHTML=!hist||!hist.length?'<span style="color:rgba(232,234,240,.2);font-size:.76rem">尚無紀錄</span>':
+    hist.map(h=>`<div class="dhc">${String(h.num).padStart(2,'0')} ${h.name}</div>`).join('');
+}
+function rExcW(){
+  document.getElementById('excw').innerHTML=members.map(m=>
+    `<div class="exc${mExcl.has(m.num)?' on':''}" onclick="tExcl(${m.num})">${String(m.num).padStart(2,'0')} ${m.name}</div>`).join('');
+}
+function tExcl(n){ mExcl.has(n)?mExcl.delete(n):mExcl.add(n); rExcW(); }
+
+// ══════════ DB PAGE ══════════
+async function loadDB(){
+  const [mems, sc, logs, hws, hist, stats] = await Promise.all([
+    apiFetch('/members'),
+    apiFetch('/scores'),
+    apiFetch('/score_log?limit=20'),
+    apiFetch('/homeworks?filter=all'),
+    apiFetch('/draw/history'),
+    apiFetch('/db/stats'),
+  ]);
+  document.getElementById('dbgrid').innerHTML=`
+  <div class="db-panel">
+    <h3>📊 資料庫總覽 <span></span></h3>
+    ${Object.entries(stats).filter(([k])=>k!=='db_size').map(([k,v])=>`
+      <div class="db-stat-row"><span>${k}</span><span class="db-stat-v">${v}</span></div>`).join('')}
+    <div class="db-stat-row"><span>db_size</span><span class="db-stat-v">${(stats.db_size/1024).toFixed(1)} KB</span></div>
+    <div style="margin-top:10px;font-size:.7rem;color:rgba(232,234,240,.3)">📁 503squad.db</div>
+  </div>
+
+  <div class="db-panel">
+    <h3>👥 members <span class="db-cnt">${mems.length}</span></h3>
+    <table>
+      <tr><th>num</th><th>name</th><th>性別</th><th>補助</th></tr>
+      ${mems.map(m=>`<tr>
+        <td style="font-family:'Orbitron',monospace;font-size:.66rem;color:var(--a)">${String(m.num).padStart(2,'0')}</td>
+        <td>${m.name}</td>
+        <td><span class="${m.gender==='M'?'bm':'bf'}">${m.gender}</span></td>
+        <td>${m.support?`<span class="bpd">${m.in_class?'在班':'校外'}</span>`:'—'}</td>
+      </tr>`).join('')}
+    </table>
+  </div>
+
+  <div class="db-panel">
+    <h3>🏆 scores <span class="db-cnt">${sc.length}</span></h3>
+    <table>
+      <tr><th>num</th><th>name</th><th>score</th></tr>
+      ${sc.map((m,i)=>`<tr>
+        <td style="font-family:'Orbitron',monospace;font-size:.66rem;color:var(--a)">${String(m.num).padStart(2,'0')}</td>
+        <td>${m.name}</td>
+        <td style="font-family:'Orbitron',monospace;font-weight:700;color:${i===0&&m.score>0?'var(--gold)':'var(--a)'}">${m.score}</td>
+      </tr>`).join('')}
+    </table>
+  </div>
+
+  <div class="db-panel">
+    <h3>📋 score_log <span class="db-cnt">${stats.score_log}</span></h3>
+    <table>
+      <tr><th>name</th><th>delta</th><th>reason</th><th>time</th></tr>
+      ${logs.length===0?'<tr><td colspan="4" style="text-align:center;color:rgba(232,234,240,.22);padding:14px">尚無記錄</td></tr>':
+        logs.map(l=>`<tr>
+          <td>${l.name}</td>
+          <td class="logd ${l.delta>0?'pos':'neg'}" style="font-family:'Orbitron',monospace">${l.delta>0?'+':''}{${l.delta}}</td>
+          <td style="color:rgba(232,234,240,.38)">${l.reason||'—'}</td>
+          <td style="color:rgba(232,234,240,.28);font-size:.65rem">${l.logged_at.slice(5,16)}</td>
+        </tr>`).join('').replace(/\{(\d+)\}/g,'$1')}
+    </table>
+  </div>
+
+  <div class="db-panel">
+    <h3>📚 homeworks <span class="db-cnt">${hws.length}</span></h3>
+    <table>
+      <tr><th>subject</th><th>title</th><th>due</th><th>done</th></tr>
+      ${hws.length===0?'<tr><td colspan="4" style="text-align:center;color:rgba(232,234,240,.22);padding:14px">尚無作業</td></tr>':
+        hws.map(h=>`<tr>
+          <td class="c-${h.subject}" style="font-weight:700">${h.subject}</td>
+          <td>${h.title}</td>
+          <td style="color:rgba(232,234,240,.38);font-size:.68rem">${h.due_date||'—'}</td>
+          <td>${h.is_done?'<span class="bok">✓</span>':'<span class="bpd">待</span>'}</td>
+        </tr>`).join('')}
+    </table>
+  </div>
+
+  <div class="db-panel">
+    <h3>🎲 draw_history <span class="db-cnt">${hist.length}</span></h3>
+    <table>
+      <tr><th>num</th><th>name</th><th>drawn_at</th></tr>
+      ${hist.length===0?'<tr><td colspan="3" style="text-align:center;color:rgba(232,234,240,.22);padding:14px">尚無紀錄</td></tr>':
+        hist.map(h=>`<tr>
+          <td style="font-family:'Orbitron',monospace;color:var(--a)">${String(h.num).padStart(2,'0')}</td>
+          <td>${h.name}</td>
+          <td style="color:rgba(232,234,240,.28);font-size:.68rem">${h.drawn_at.slice(5,16)}</td>
+        </tr>`).join('')}
+    </table>
+  </div>`;
+}
+
+// ══════════ UTILS ══════════
+function confetti(){
+  const w=document.getElementById('cfw'),cs=['#5e9fff','#a78bfa','#fbbf24','#34d399','#f87171','#fff'];
+  for(let i=0;i<55;i++){const p=document.createElement('div');p.className='cp';p.style.cssText=`left:${Math.random()*100}%;width:${4+Math.random()*7}px;height:${4+Math.random()*7}px;background:${cs[Math.floor(Math.random()*cs.length)]};border-radius:${Math.random()>.5?'50%':'2px'};animation-duration:${.9+Math.random()*1.1}s;animation-delay:${Math.random()*.3}s;`;w.appendChild(p);setTimeout(()=>p.remove(),2200);}
+}
+let tt;
+function toast(m,ic='✨'){const t=document.getElementById('toast');t.textContent=ic+' '+m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),2400);}
+
+// ══════════ STARS ══════════
+const cv=document.getElementById('starCanvas'),cx=cv.getContext('2d');
+let W,H,stars=[],mouse={x:-9999,y:-9999};
+function rsz(){W=cv.width=window.innerWidth;H=cv.height=window.innerHeight;}
+function iSt(){stars=[];for(let i=0;i<290;i++){const x=Math.random()*W,y=Math.random()*H;stars.push({x,y,ox:x,oy:y,sz:Math.random()*1.8+.2,op:Math.random()*.7+.2,sp:Math.random()*.5+.05,tw:Math.random()*Math.PI*2,ts:Math.random()*.018+.004});}}
+function aSt(){cx.clearRect(0,0,W,H);for(let s of stars){s.tw+=s.ts;const o=s.op*(0.55+0.45*Math.sin(s.tw));const tX=s.ox+(mouse.x-W/2)*s.sp*.033,tY=s.oy+(mouse.y-H/2)*s.sp*.033;s.x+=(tX-s.x)*.022;s.y+=(tY-s.y)*.022;const dx=s.x-mouse.x,dy=s.y-mouse.y,d=Math.sqrt(dx*dx+dy*dy);if(d<100&&d>0){const p=(1-d/100)*.28;s.x+=(dx/d)*p;s.y+=(dy/d)*p;}cx.beginPath();cx.arc(s.x,s.y,s.sz,0,Math.PI*2);cx.fillStyle=`rgba(200,220,255,${o})`;cx.fill();if(s.sz>1.5){cx.beginPath();cx.arc(s.x,s.y,s.sz*3,0,Math.PI*2);cx.fillStyle=`rgba(94,159,255,${o*.09})`;cx.fill();}}requestAnimationFrame(aSt);}
+rsz();iSt();aSt();
+window.addEventListener('resize',()=>{rsz();iSt();});
+
+// ══════════ CURSOR ══════════
+const cr=document.getElementById('cur'),rg=document.getElementById('cring');
+let rx=0,ry=0;
+document.addEventListener('mousemove',e=>{mouse.x=e.clientX;mouse.y=e.clientY;cr.style.left=e.clientX+'px';cr.style.top=e.clientY+'px';});
+(function aR(){rx+=(mouse.x-rx)*.1;ry+=(mouse.y-ry)*.1;rg.style.left=rx+'px';rg.style.top=ry+'px';requestAnimationFrame(aR);})();
+document.querySelectorAll('button,input,textarea,a').forEach(el=>{
+  el.addEventListener('mouseenter',()=>{cr.style.width='18px';cr.style.height='18px';cr.style.background='var(--a2)';rg.style.width='48px';rg.style.height='48px';rg.style.borderColor='rgba(167,139,250,.6)';});
+  el.addEventListener('mouseleave',()=>{cr.style.width='12px';cr.style.height='12px';cr.style.background='var(--a)';rg.style.width='36px';rg.style.height='36px';rg.style.borderColor='rgba(94,159,255,.5)';});
+});
+const ob=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting)e.target.classList.add('vis');}),{threshold:.08});
+document.querySelectorAll('.reveal').forEach(e=>ob.observe(e));
+
+// ══════════ INIT ══════════
+loadHome().then(()=>{ loadScores(); loadLog(); });
+</script>
+</body>
+</html>
